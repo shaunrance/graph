@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/graph/">
   <title>Netflix CBP Product Map</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <svg id="network-svg"></svg>
+  <nav class="graph-nav"><a href="/">Projects</a><a id="edit-link" href="/graph/edit/">Sign in to edit</a><a id="view-link" href="/graph/" hidden>View graph</a><span id="graph-mode">View only</span></nav>
+  <svg id="network-svg" aria-label="Product relationship graph"></svg>
   <button id="add-node-btn" class="add-node-btn">Add Product</button>
   <div id="sidebar" class="sidebar">
     <button id="sidebar-close-btn" class="sidebar-close-btn" aria-label="Close sidebar">&times;</button>

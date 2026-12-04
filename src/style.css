@@ -193,3 +193,10 @@ body {
   display: none;
   white-space: pre-line;
 }
+
+.graph-nav {position:fixed;top:16px;left:16px;z-index:100;display:flex;gap:16px;align-items:center;padding:10px 16px;background:#fff;border-radius:6px;font-size:14px;box-shadow:0 2px 8px #0001;}
+.graph-nav a {color:#1754a0;}
+#graph-mode{color:#666;}
+.sidebar{overflow-y:auto;}
+[hidden]{display:none!important;}
+@media(max-width:600px){.sidebar{width:min(360px,100vw)}.graph-nav{gap:10px;font-size:12px}}

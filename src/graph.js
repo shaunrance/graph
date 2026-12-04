@@ -173,144 +173,80 @@ function dragended(event, d) {
   d.fy = null;
 }
 
-// Save Description function (used by sidebar.js)
-window.saveDescription = function saveDescription() {
-  if (!window.selectedElement) return;
-
-  // Update properties from sidebar
-  window.selectedElement.label = nameInput.value;
-  window.selectedElement.category = categorySelect.value;
-  window.selectedElement.url = urlInput.value;
-  window.selectedElement.designer = designerInput.value;
-  window.selectedElement.pm = pmInput.value;
-  window.selectedElement.eng = engInput.value;
-  window.selectedElement.description = descriptionInput.value;
-  window.selectedElement.updated = new Date().toLocaleString();
-  lastUpdatedText.textContent = "Last updated: " + window.selectedElement.updated;
-
-  // If it's a new node, add it to nodes (preserve x/y if present)
-  let nodeIdx = nodes.findIndex(n => n.id === window.selectedElement.id);
-  if (nodeIdx === -1) {
-    // Place new node near center with slight random offset
-    const { width, height } = getSvgSize();
-    window.selectedElement.x = width / 2 + Math.random() * 100 - 50;
-    window.selectedElement.y = height / 2 + Math.random() * 100 - 50;
-    nodes.push(window.selectedElement);
+// Save staged data only after the server confirms it. Version checks protect other editors.
+let saving = false;
+function snapshotGraph() {
+  return {
+    categories:{...categories},
+    nodes:nodes.map(n => Object.fromEntries(['id','label','category','url','designer','pm','eng','description','updated'].map(k => [k,n[k] || '']))),
+    links:links.map(l => ({source:typeof l.source === 'object'?l.source.id:l.source,target:typeof l.target === 'object'?l.target.id:l.target,description:l.description || ''}))
+  };
+}
+function applySavedGraph(data) {
+  const positions = new Map(nodes.map(n => [n.id,{x:n.x,y:n.y,vx:n.vx,vy:n.vy}]));
+  graphData = data;
+  categories = window.categories = data.categories;
+  nodes = window.nodes = data.nodes.map(n => ({...n,...positions.get(n.id)}));
+  links = window.links = data.links.map(l => ({...l}));
+  restartSimulation();
+}
+async function persistChange(data) {
+  if (!window.graphEditable || saving) return false;
+  saving=true;
+  saveDescriptionButton.disabled=deleteNodeButton.disabled=true;
+  try {
+    await saveGraphData(data);
+    applySavedGraph(data);
+    return true;
+  } catch(error) {
+    alert(error.message);
+    return false;
+  } finally {
+    saving=false;
+    saveDescriptionButton.disabled=deleteNodeButton.disabled=false;
+  }
+}
+window.saveDescription = async function() {
+  const selected=window.selectedElement;
+  if (!selected || !window.graphEditable) return false;
+  const data=snapshotGraph();
+  // Links have no id; editing one changes its description only.
+  if (!selected.id) {
+    const source=typeof selected.source==='object'?selected.source.id:selected.source;
+    const target=typeof selected.target==='object'?selected.target.id:selected.target;
+    const link=data.links.find(l => l.source===source && l.target===target);
+    if (!link) return false;
+    link.description=descriptionInput.value;
   } else {
-    // Merge updates into the existing node object (to preserve simulation state)
-    Object.assign(nodes[nodeIdx], window.selectedElement);
-  }
-
-  // Handle links: get current connections from UI
-  const selectedConnections = Array.from(connectToSelect.querySelectorAll('input[type=checkbox]:checked')).map(cb => cb.value);
-
-  // Remove all links from this node (as source)
-  links = window.links = links.filter(l => {
-    const src = typeof l.source === 'object' ? l.source.id : l.source;
-    return src !== window.selectedElement.id;
-  });
-
-  // Add new links for checked boxes
-  selectedConnections.forEach(targetId => {
-    // Prevent duplicate links
-    if (!links.some(l => {
-      const src = typeof l.source === 'object' ? l.source.id : l.source;
-      const tgt = typeof l.target === 'object' ? l.target.id : l.target;
-      return src === window.selectedElement.id && tgt === targetId;
-    })) {
-      links.push({ source: window.selectedElement.id, target: targetId, description: "" });
+    const updated={id:selected.id,label:nameInput.value,category:categorySelect.value,url:urlInput.value,
+      designer:designerInput.value,pm:pmInput.value,eng:engInput.value,description:descriptionInput.value,updated:new Date().toLocaleString()};
+    const index=data.nodes.findIndex(n => n.id===selected.id);
+    if(index===-1) data.nodes.push(updated); else data.nodes[index]=updated;
+    const connections=Array.from(connectToSelect.querySelectorAll('input:checked')).map(i => i.value);
+    const oldLinks=data.links;
+    data.links=oldLinks.filter(l => l.source!==selected.id);
+    for(const target of connections) {
+      const previous=oldLinks.find(l => l.source===selected.id && l.target===target);
+      data.links.push(previous || {source:selected.id,target,description:''});
     }
-  });
-
-  // Rebuild graphData
-  graphData.categories = { ...categories };
-  graphData.nodes = nodes.map(n => ({
-    id: n.id,
-    label: n.label,
-    category: n.category,
-    url: n.url,
-    designer: n.designer,
-    pm: n.pm,
-    eng: n.eng,
-    description: n.description,
-    updated: n.updated
-  }));
-  graphData.links = links.map(l => ({
-    source: typeof l.source === 'object' ? l.source.id : l.source,
-    target: typeof l.target === 'object' ? l.target.id : l.target,
-    description: l.description || ""
-  }));
-
-  // Save to server using API
-  saveGraphData(graphData)
-    .then(resp => {
-      if (resp.status === 'success') {
-        alert("Graph saved successfully!");
-      } else {
-        alert("Save failed: " + (resp.error || "Unknown error"));
-      }
-    })
-    .catch(err => {
-      alert("Save failed: " + err);
-    });
-
-  restartSimulation();
-};
-
-// Delete node function (used by sidebar.js)
-window.deleteSelectedNode = function deleteSelectedNode() {
-  if (!window.selectedElement) return;
-  const nodeId = window.selectedElement.id;
-  if (!nodeId) return;
-
-  if (!confirm(`Are you sure you want to delete node "${window.selectedElement.label || nodeId}"? This cannot be undone.`)) {
-    return;
   }
-
-  // Remove node from nodes array
-  nodes = window.nodes = nodes.filter(n => n.id !== nodeId);
-
-  // Remove all links where this node is source or target
-  links = window.links = links.filter(l => {
-    const src = typeof l.source === "object" ? l.source.id : l.source;
-    const tgt = typeof l.target === "object" ? l.target.id : l.target;
-    return src !== nodeId && tgt !== nodeId;
-  });
-
-  // Update and save graphData
-  graphData.categories = { ...categories };
-  graphData.nodes = nodes.map(n => ({
-    id: n.id,
-    label: n.label,
-    category: n.category,
-    url: n.url,
-    designer: n.designer,
-    pm: n.pm,
-    eng: n.eng,
-    description: n.description,
-    updated: n.updated
-  }));
-  graphData.links = links.map(l => ({
-    source: typeof l.source === 'object' ? l.source.id : l.source,
-    target: typeof l.target === 'object' ? l.target.id : l.target,
-    description: l.description || ""
-  }));
-
-  // Save to server using API
-  saveGraphData(graphData)
-    .then(resp => {
-      if (resp.status === 'success') {
-        alert("Node deleted successfully!");
-      } else {
-        alert("Delete failed: " + (resp.error || "Unknown error"));
-      }
-    })
-    .catch(err => {
-      alert("Delete failed: " + err);
-    });
-
-  restartSimulation();
-  window.closeSidebar();
+  return persistChange(data);
+};
+window.deleteSelectedNode = async function() {
+  const selected=window.selectedElement;
+  if (!selected || !window.graphEditable) return false;
+  if(!confirm(`Delete ${selected.label || 'this connection'}?`)) return false;
+  const data=snapshotGraph();
+  if (selected.id) {
+    data.nodes=data.nodes.filter(n => n.id!==selected.id);
+    data.links=data.links.filter(l => l.source!==selected.id && l.target!==selected.id);
+  } else {
+    const source=typeof selected.source==='object'?selected.source.id:selected.source;
+    const target=typeof selected.target==='object'?selected.target.id:selected.target;
+    data.links=data.links.filter(l => l.source!==source || l.target!==target);
+  }
+  if(await persistChange(data)) {window.closeSidebar();return true;}
+  return false;
 };
 
 window.categories = categories; // For sidebar.js to access
@@ -326,6 +262,7 @@ document.addEventListener("DOMContentLoaded", function() {
     window.populateCategorySelect(categories);
     restartSimulation();
   }).catch(function(e) {
+    window.addNodeButton.disabled = true;
     categories = window.categories = {};
     nodes = window.nodes = [];
     links = window.links = [];
@@ -336,10 +273,11 @@ document.addEventListener("DOMContentLoaded", function() {
   });
 
   window.addNodeButton.addEventListener("click", function(event) {
+    if (!window.graphEditable) return;
     event.stopPropagation();
     const { width, height } = getSvgSize();
     const newNode = {
-      id: "Node " + (nodes.length + 1),
+      id: crypto.randomUUID(),
       label: "Node " + (nodes.length + 1),
       category: Object.keys(categories)[0] || "",
       url: "",

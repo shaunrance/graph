@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env*
+original/
+*.log
+public/graph/index.html
+public/graph/graph.js
+public/graph/sidebar.js
+public/graph/style.css
+public/graph/robots.txt

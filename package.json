@@ -1,0 +1,7 @@
+{
+  "name":"shaunrance-graph",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"node scripts/prepare.mjs","test":"node --test tests/*.test.js","deploy":"wrangler deploy"},
+  "devDependencies":{"wrangler":"^4.148.0"}
+}

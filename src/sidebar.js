@@ -26,7 +26,7 @@ function openSidebar(title, element, nodes, links, categories) {
   // Fill inputs if editing a node
   window.selectedElement = element;
   nameInput.value = element.label || "";
-  categorySelect.value = element.category || "";
+
   descriptionInput.value = element.description || "";
   urlInput.value = element.url || "";
   designerInput.value = element.designer || "";
@@ -36,6 +36,7 @@ function openSidebar(title, element, nodes, links, categories) {
 
   // Populate categories select
   populateCategorySelect(categories);
+  categorySelect.value = element.category || "";
 
   // Connect To: Show all other nodes as checkboxes
   connectToSelect.innerHTML = "";
@@ -51,6 +52,7 @@ function openSidebar(title, element, nodes, links, categories) {
         return src === element.id && tgt === n.id;
       });
       checkbox.checked = hasLink;
+      checkbox.disabled = !window.graphEditable;
       const label = document.createElement("label");
       label.appendChild(checkbox);
       label.appendChild(document.createTextNode(" " + (n.label || n.id)));
@@ -59,6 +61,12 @@ function openSidebar(title, element, nodes, links, categories) {
     });
   }
 
+  const isNode = Boolean(element.id);
+  sidebar.querySelectorAll(".sidebar-field-row").forEach(row => row.hidden = !isNode);
+  document.querySelector(".new-category-row").hidden = !isNode || !window.graphEditable;
+  connectToSelect.parentElement.hidden = !isNode;
+  document.querySelector(".connect-to-label").hidden = !isNode;
+  sidebar.querySelectorAll("input,textarea,select").forEach(input => input.disabled = !window.graphEditable);
   // Attach the click-outside-to-close logic
   document.addEventListener("mousedown", handleClickOutsideSidebar);
 }
@@ -95,6 +103,7 @@ window.populateCategorySelect = populateCategorySelect;
 
 // Add new category
 addCategoryButton.addEventListener("click", function() {
+  if (!window.graphEditable) return;
   const newCat = newCategoryInput.value.trim();
   if (newCat && !(newCat in window.categories)) {
     window.categories[newCat] = "#ccc";
@@ -105,9 +114,8 @@ addCategoryButton.addEventListener("click", function() {
 });
 
 // Save
-saveDescriptionButton.addEventListener("click", function() {
-  window.saveDescription();
-  closeSidebar();
+saveDescriptionButton.addEventListener("click", async function() {
+  if (await window.saveDescription()) closeSidebar();
 });
 
 // Delete
@@ -118,3 +126,11 @@ deleteNodeButton.addEventListener("click", function() {
 // Expose sidebar functions for use elsewhere
 window.openSidebar = openSidebar;
 window.closeSidebar = closeSidebar;
+
+// The public view exposes details without editing controls.
+window.addNodeButton.hidden = !window.graphEditable;
+saveDescriptionButton.hidden = deleteNodeButton.hidden = !window.graphEditable;
+addCategoryButton.hidden = !window.graphEditable;
+document.getElementById('edit-link').hidden = window.graphEditable;
+document.getElementById('view-link').hidden = !window.graphEditable;
+document.getElementById('graph-mode').textContent = window.graphEditable ? 'Editing' : 'View only';
