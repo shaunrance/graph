@@ -1,15 +1,36 @@
 {
-  "$schema":"node_modules/wrangler/config-schema.json",
-  "name":"graph",
-  "main":"worker/index.js",
-  "compatibility_date":"2026-12-03",
-  "workers_dev":false,
-  "preview_urls":false,
-  "routes":[
-    {"pattern":"dev.shaunrance.com/graph","zone_name":"shaunrance.com"},
-    {"pattern":"dev.shaunrance.com/graph/*","zone_name":"shaunrance.com"}
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "graph",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "dev.shaunrance.com/graph",
+      "zone_name": "shaunrance.com"
+    },
+    {
+      "pattern": "dev.shaunrance.com/graph/*",
+      "zone_name": "shaunrance.com"
+    }
   ],
-  "assets":{"directory":"./public","binding":"ASSETS","run_worker_first":true,"html_handling":"none"},
-  "d1_databases":[{"binding":"DB","database_name":"graph-data"}],
-  "vars":{"ACCESS_TEAM_DOMAIN":"","ACCESS_AUD":"","EDITOR_EMAILS":""}
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "graph-data",
+      "database_id": "4dfb5def-aa70-405c-b7a8-f2fcd4b7d470"
+    }
+  ],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "EDITOR_EMAILS": ""
+  }
 }
